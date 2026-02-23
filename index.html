@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Cyber Logic: Terminal Akses</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Quicksand:wght@400;600&display=swap');
+
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-purple: #bc13fe;
+            --dark-bg: #05050a;
+        }
+
+        * {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--dark-bg);
+            color: white;
+            height: 100dvh; 
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin: 0;
+        }
+
+        .font-neon { font-family: 'Orbitron', sans-serif; letter-spacing: 1px; }
+
+        /* Screens */
+        #access-gate, #splash-screen, #success-modal {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, #0f172a, #000);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #access-gate { z-index: 20000; }
+        .hidden-screen { display: none !important; }
+
+        /* Main Layout */
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: row; 
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Logic Stack Area (Sisi Kiri) */
+        .logic-stack-area {
+            width: 140px; 
+            background: rgba(15, 23, 42, 0.8);
+            border-right: 1px solid rgba(0, 243, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            padding: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        @media (min-width: 1024px) {
+            .logic-stack-area { width: 220px; }
+        }
+
+        /* Game Area (Sisi Kanan) */
+        .game-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            background: #010103;
+            position: relative;
+            min-width: 0;
+        }
+
+        /* Game Elements */
+        .grid-container {
+            aspect-ratio: 1 / 1;
+            width: 85%;
+            max-width: 320px;
+            display: grid;
+            grid-template-columns: repeat(8, 12.5%);
+            grid-template-rows: repeat(8, 12.5%);
+            background: rgba(10, 10, 20, 0.95);
+            border: 2px solid rgba(0, 243, 255, 0.2);
+            position: relative;
+        }
+
+        .grid-cell { border: 1px solid rgba(255, 255, 255, 0.03); width: 100%; height: 100%; }
+
+        .obstacle {
+            position: absolute;
+            width: 12.5%; height: 12.5%;
+            z-index: 10;
+            display: flex; align-items: center; justify-content: center;
+            background: #1a1a2e;
+            border: 1px solid #303056;
+        }
+        .obstacle::after { content: ''; width: 3px; height: 3px; background: #ff0055; border-radius: 50%; box-shadow: 0 0 5px #ff0055; }
+
+        #robot, #target {
+            position: absolute;
+            width: 12.5%; height: 12.5%;
+            display: flex;
+            align-items: center; justify-content: center;
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 30;
+        }
+
+        .robot-body { color: var(--neon-blue); font-size: 1rem; filter: drop-shadow(0 0 5px var(--neon-blue)); }
+        .star-glow { color: #ffea00; font-size: 0.9rem; filter: drop-shadow(0 0 8px #ffea00); animation: pulse 0.6s infinite alternate; }
+
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
+
+        /* IFP Compact Controls (Bawah Grid) */
+        .ifp-controls {
+            width: 100%;
+            max-width: 350px;
+            margin-top: 1.5rem;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 0 5px;
+            z-index: 50;
+        }
+
+        .nav-btn {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            border-radius: 12px;
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .nav-btn:active { transform: scale(0.9); background: rgba(0, 243, 255, 0.3); }
+        .nav-btn i { font-size: 1rem; margin-bottom: 2px; }
+        .nav-btn span { font-size: 0.5rem; font-family: 'Orbitron', sans-serif; opacity: 0.7; text-transform: uppercase; }
+
+        .interactive-btn { cursor: pointer; }
+
+        /* Workspace Scroll */
+        #workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .block-item {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            font-size: 8px;
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+        }
+
+        /* Footer */
+        .permanent-footer {
+            background: #000;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 10px;
+            text-align: center;
+            flex-shrink: 0;
+            z-index: 100;
+        }
+
+        .footer-link {
+            transition: color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            pointer-events: auto;
+        }
+        .footer-link:hover { color: var(--neon-blue); }
+    </style>
+</head>
+<body>
+
+    <!-- AKSES GERBANG -->
+    <div id="access-gate">
+        <div class="text-center w-full max-w-xs">
+            <i class="fas fa-robot text-4xl text-cyan-400 mb-6"></i>
+            <h2 class="font-neon text-lg mb-6 text-cyan-400">INPUT_KEY</h2>
+            <input type="password" id="access-input" placeholder="••••" class="w-full py-4 rounded-xl text-center bg-white/5 border border-cyan-500/30 text-cyan-400 font-neon outline-none mb-6">
+            <button onclick="verifyAccess()" class="w-full bg-cyan-600 py-4 rounded-xl font-neon text-xs tracking-widest">AUTHENTICATE</button>
+        </div>
+    </div>
+
+    <!-- MENU UTAMA -->
+    <div id="splash-screen" class="hidden-screen">
+        <h1 class="text-3xl font-neon text-cyan-400 mb-8">CYBER LOGIC</h1>
+        <div class="grid grid-cols-5 gap-2 mb-8 overflow-y-auto max-h-60 p-4 w-full max-w-md" id="splash-level-grid"></div>
+        <button onclick="startFromLastLevel()" class="px-10 py-4 bg-cyan-600 rounded-full font-neon text-xs">START_MISSION</button>
+    </div>
+
+    <!-- MODAL BERHASIL -->
+    <div id="success-modal" class="hidden-screen">
+        <div class="bg-slate-900 border border-cyan-500 p-8 rounded-3xl text-center max-w-xs w-full">
+            <i class="fas fa-check-circle text-4xl text-emerald-400 mb-4"></i>
+            <h2 class="font-neon text-xl text-cyan-400 mb-6 uppercase">Sector_Clear</h2>
+            <button onclick="nextLevel()" class="w-full bg-cyan-600 py-4 rounded-xl font-bold mb-3 uppercase text-xs">Next</button>
+            <button onclick="goToMenu(); hideSuccess();" class="w-full text-slate-500 text-[10px] uppercase">Menu</button>
+        </div>
+    </div>
+
+    <!-- MAIN GAME AREA -->
+    <main class="main-container">
+        <!-- Area Coding Stack (KIRI) -->
+        <section class="logic-stack-area">
+            <div class="mb-4">
+                <h3 class="font-neon text-[8px] text-cyan-500 uppercase mb-1">Stack</h3>
+                <span id="level-display" class="font-neon text-[9px] text-slate-500">SEC_01</span>
+            </div>
+            
+            <div id="workspace" class="scrollbar-hide">
+                <p id="placeholder" class="m-auto opacity-30 text-[8px] font-neon uppercase text-center mt-10">Empty</p>
+            </div>
+
+            <div class="flex flex-col gap-2 mt-4">
+                <button id="run-btn" onclick="runCode()" class="interactive-btn bg-emerald-600 py-2.5 rounded-lg font-neon text-[9px] uppercase shadow-lg shadow-emerald-900/20">Run</button>
+                <button onclick="resetWorkspace()" class="interactive-btn bg-white/5 border border-white/10 py-2.5 rounded-lg text-[9px] font-neon uppercase text-slate-400">Clear</button>
+            </div>
+        </section>
+
+        <!-- Area Visual Grid & Navigasi (KANAN) -->
+        <section class="game-view">
+            <!-- Tombol Navigasi Home/Reset/Fullscreen -->
+            <div class="absolute top-4 right-4 flex gap-2">
+                <button onclick="toggleFullscreen()" class="w-8 h-8 flex items-center justify-center bg-white/5 rounded-lg border border-white/10 text-emerald-400 text-xs" title="Fullscreen">
+                    <i id="fs-icon" class="fas fa-expand"></i>
+                </button>
+                <button onclick="goToMenu()" class="w-8 h-8 flex items-center justify-center bg-white/5 rounded-lg border border-white/10"><i class="fas fa-home text-cyan-400 text-xs"></i></button>
+                <button onclick="resetWorkspace(true)" class="w-8 h-8 flex items-center justify-center bg-white/5 rounded-lg border border-white/10 text-orange-400 text-xs"><i class="fas fa-undo"></i></button>
+            </div>
+
+            <div id="game-grid" class="grid-container"></div>
+            
+            <div id="collision-msg" class="absolute top-10 bg-red-600 text-white px-6 py-2 rounded-full font-bold text-[10px] hidden z-50 uppercase shadow-xl">Collision!</div>
+
+            <!-- Navigasi IFP di Bawah Grid -->
+            <div class="ifp-controls">
+                <button onclick="addBlock('move-up')" class="nav-btn text-cyan-400">
+                    <i class="fas fa-arrow-up"></i>
+                    <span>Atas</span>
+                </button>
+                <button onclick="addBlock('move-down')" class="nav-btn text-blue-400">
+                    <i class="fas fa-arrow-down"></i>
+                    <span>Bawah</span>
+                </button>
+                <button onclick="addBlock('move-left')" class="nav-btn text-indigo-400">
+                    <i class="fas fa-arrow-left"></i>
+                    <span>Kiri</span>
+                </button>
+                <button onclick="addBlock('move-right')" class="nav-btn text-purple-400">
+                    <i class="fas fa-arrow-right"></i>
+                    <span>Kanan</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER PERMANEN -->
+    <footer class="permanent-footer">
+        <div class="flex flex-col items-center gap-1">
+            <p class="text-[8px] font-neon text-cyan-400 uppercase opacity-60">Tofik Afandi</p>
+            <div class="flex justify-center gap-4 text-[9px] text-slate-500 font-semibold">
+                <a href="https://wa.me/6281387642599" target="_blank" class="footer-link">
+                    <i class="fab fa-whatsapp text-emerald-500"></i> 081387642599
+                </a>
+                <a href="https://www.tiktok.com/@tofik.afandi" target="_blank" class="footer-link">
+                    <i class="fab fa-tiktok text-white"></i> @tofik.afandi
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(f, t, d, v=0.06) {
+            try { if(audioCtx.state === 'suspended') audioCtx.resume();
+                const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+                g.gain.setValueAtTime(v, audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + d);
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(); o.stop(audioCtx.currentTime + d);
+            } catch(e) {}
+        }
+        const sfx = {
+            move: () => playSound(450, 'sine', 0.08),
+            success: () => { playSound(523, 'sine', 0.15); setTimeout(()=>playSound(880, 'sine', 0.3), 100); },
+            crash: () => playSound(80, 'sawtooth', 0.4, 0.1),
+            click: () => playSound(1000, 'sine', 0.04, 0.01)
+        };
+
+        let currentLevel = 1;
+        let robotPos = {x:0, y:0}, targetPos = {x:0, y:0}, obstacles = [];
+        let isRunning = false;
+
+        const robotEl = document.createElement('div');
+        robotEl.id = 'robot'; robotEl.innerHTML = '<i class="fas fa-robot robot-body"></i>';
+        const targetEl = document.createElement('div');
+        targetEl.id = 'target'; targetEl.innerHTML = '<i class="fas fa-star star-glow"></i>';
+
+        const LEVEL_DATABASE = {
+            1: "rrrr uuuu", 
+            2: "uuuu rrrr dddd", 
+            3: "rrrr uuuu llll uuuu", 
+            4: "uuuu rrrr dddd rrrr uuuu",                      
+            5: "rrr uuu lll uuu rrrr ddd", 
+            6: "rrrrrr uuuu llllll uuuu rrrrrr", 
+            7: "uu rr dd rr uu rr dd rr",                       
+            8: "u r r d d r r u u l l u u r r r d d d d r u u", 
+            9: "r r r r r r u u u u u u l l l l l d d d d r r r u u l r",
+            10: "rrrr uuu lll uuu rrrr dddd llll", 
+            11: "uu rr uu rr dd rr dd rr uu", 
+            12: "rrrrrr u u llllll u u rrrrrr",                  
+            13: "rrrrrrr uuuuuuu lllllll dddddd rrrrr uuuu lll dd r", 
+            14: "r u l u r r d d r r u u r r d d l l l l u u r r",
+            15: "rrrrrrr uuuuuuu lllllll dddddd rrrrr uuuu lll dd r r u", 
+            16: "rrrrrr uuuu lll ddd rrr uuu llllll",            
+            17: "uu rr dd rr uu llll uuu rrrr dddd", 
+            18: "llll dddd rrrrrrrr uuuu llll dddd rr",          
+            // Level 19 & 20 yang diperbarui menjadi lebih kompleks (Zig-zag labirin)
+            19: "r r u u l l u u r r d d r r u u l l u u r r r d d d r r u u",
+            20: "u r r u u l l u r r r d d d r r u u u l l l d d d l u u r r d l u r d l r u l d r"
+        };
+
+        function verifyAccess() {
+            if (document.getElementById('access-input').value.toLowerCase() === 'salt') {
+                sfx.success(); 
+                document.getElementById('access-gate').classList.add('hidden-screen'); 
+                document.getElementById('splash-screen').classList.remove('hidden-screen');
+            } else {
+                sfx.crash();
+            }
+        }
+
+        function toggleFullscreen() {
+            const icon = document.getElementById('fs-icon');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error: ${err.message}`);
+                });
+                icon.classList.replace('fa-expand', 'fa-compress');
+            } else {
+                document.exitFullscreen();
+                icon.classList.replace('fa-compress', 'fa-expand');
+            }
+        }
+
+        function generateFixedLevel(levelId) {
+            const rawSequence = LEVEL_DATABASE[levelId] || "rrrr";
+            const moves = rawSequence.replace(/\s/g, '').split('');
+            
+            // Mencari batas koordinat untuk memposisikan robot di tengah grid
+            let minX = 0, maxX = 0, minY = 0, maxY = 0, curX = 0, curY = 0;
+            moves.forEach(m => {
+                if(m==='l') curX--; else if(m==='r') curX++; else if(m==='u') curY--; else if(m==='d') curY++;
+                minX = Math.min(minX, curX); maxX = Math.max(maxX, curX);
+                minY = Math.min(minY, curY); maxY = Math.max(maxY, curY);
+            });
+
+            const pathW = maxX - minX; 
+            const pathH = maxY - minY;
+            
+            // Menentukan posisi awal robot agar seluruh jalur muat di grid 8x8
+            let rx = Math.abs(minX) + Math.floor((7 - pathW) / 2);
+            let ry = Math.abs(minY) + Math.floor((7 - pathH) / 2);
+            
+            // Menjaga agar robot tidak keluar grid
+            rx = Math.max(0, Math.min(7, rx)); 
+            ry = Math.max(0, Math.min(7, ry));
+
+            let pathCoords = new Set(); 
+            pathCoords.add(`${rx},${ry}`);
+            
+            let cx = rx, cy = ry;
+            moves.forEach(m => {
+                if(m==='l') cx--; else if(m==='r') cx++; else if(m==='u') cy--; else if(m==='d') cy++;
+                cx = Math.max(0, Math.min(7, cx)); cy = Math.max(0, Math.min(7, cy));
+                pathCoords.add(`${cx},${cy}`);
+            });
+
+            let tx = cx, ty = cy, obs = [];
+            // Semua sel yang BUKAN bagian dari jalur dianggap rintangan
+            for(let y=0; y<8; y++) {
+                for(let x=0; x<8; x++) {
+                    if(!pathCoords.has(`${x},${y}`)) {
+                        obs.push({x, y});
+                    }
+                }
+            }
+            return { rx, ry, tx, ty, obs };
+        }
+
+        function selectLevel(id) {
+            currentLevel = id;
+            const data = generateFixedLevel(id);
+            robotPos = {x: data.rx, y: data.ry}; 
+            targetPos = {x: data.tx, y: data.ty}; 
+            obstacles = data.obs;
+            document.getElementById('level-display').innerText = `SEC_${id < 10 ? '0'+id : id}`;
+            initGrid(); updateVisuals(); resetWorkspace(false);
+            document.getElementById('splash-screen').classList.add('hidden-screen');
+        }
+
+        function initGrid() {
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+            for(let i=0; i<64; i++) grid.appendChild(Object.assign(document.createElement('div'), {className: 'grid-cell'}));
+            obstacles.forEach(o => {
+                const div = Object.assign(document.createElement('div'), {className: 'obstacle'});
+                div.style.left = (o.x*12.5)+'%'; div.style.top = (o.y*12.5)+'%';
+                grid.appendChild(div);
+            });
+            grid.appendChild(targetEl); grid.appendChild(robotEl);
+        }
+
+        function updateVisuals() {
+            robotEl.style.left = (robotPos.x*12.5)+'%'; robotEl.style.top = (robotPos.y*12.5)+'%';
+            targetEl.style.left = (targetPos.x*12.5)+'%'; targetEl.style.top = (targetPos.y*12.5)+'%';
+        }
+
+        function addBlock(type) {
+            if(isRunning) return; sfx.click();
+            document.getElementById('placeholder').classList.add('hidden');
+            const icon = type.split('-')[1];
+            const div = Object.assign(document.createElement('div'), {
+                className: 'block-item',
+                innerHTML: `<span><i class="fas fa-arrow-${icon} mr-2"></i>${icon}</span><button onclick="this.parentElement.remove(); checkPlaceholder();" class="text-white/20">×</button>`
+            });
+            div.dataset.type = type; 
+            document.getElementById('workspace').appendChild(div);
+        }
+
+        function checkPlaceholder() {
+            if(document.getElementById('workspace').querySelectorAll('div[data-type]').length === 0) 
+                document.getElementById('placeholder').classList.remove('hidden');
+        }
+
+        function resetWorkspace(withSfx = true) {
+            if(withSfx) sfx.click();
+            document.getElementById('workspace').querySelectorAll('div[data-type]').forEach(e => e.remove());
+            checkPlaceholder();
+            const d = generateFixedLevel(currentLevel);
+            robotPos = {x: d.rx, y: d.ry}; updateVisuals();
+            document.getElementById('collision-msg').classList.add('hidden');
+            isRunning = false;
+        }
+
+        function nextLevel() { 
+            document.getElementById('success-modal').classList.add('hidden-screen'); 
+            if(currentLevel < 20) selectLevel(currentLevel + 1); 
+            else goToMenu(); 
+        }
+
+        function goToMenu() { sfx.click(); document.getElementById('splash-screen').classList.remove('hidden-screen'); }
+        function startFromLastLevel() { selectLevel(currentLevel); }
+        function hideSuccess() { document.getElementById('success-modal').classList.add('hidden-screen'); }
+
+        async function runCode() {
+            if(isRunning) return;
+            const blocks = Array.from(document.getElementById('workspace').querySelectorAll('div[data-type]'));
+            if(!blocks.length) return;
+            isRunning = true;
+            document.getElementById('collision-msg').classList.add('hidden');
+
+            for(let b of blocks) {
+                if(!isRunning) break; 
+                b.classList.add('border-cyan-500', 'bg-cyan-500/20');
+                const t = b.dataset.type;
+                let nx = robotPos.x, ny = robotPos.y;
+                if(t==='move-up') ny--; else if(t==='move-down') ny++; else if(t==='move-left') nx--; else if(t==='move-right') nx++;
+
+                if(nx<0||nx>7||ny<0||ny>7 || obstacles.some(o=>o.x===nx&&o.y===ny)) {
+                    sfx.crash(); document.getElementById('collision-msg').classList.remove('hidden');
+                    isRunning = false; return;
+                }
+                robotPos = {x: nx, y: ny}; sfx.move(); updateVisuals();
+                if(robotPos.x === targetPos.x && robotPos.y === targetPos.y) {
+                    sfx.success(); 
+                    setTimeout(() => document.getElementById('success-modal').classList.remove('hidden-screen'), 300);
+                    isRunning = false; return;
+                }
+                await new Promise(r => setTimeout(r, 200)); 
+                b.classList.remove('border-cyan-500', 'bg-cyan-500/20');
+            }
+            isRunning = false;
+        }
+
+        window.onload = () => {
+            const container = document.getElementById('splash-level-grid');
+            for(let i=1; i<=20; i++) {
+                const btn = document.createElement('div');
+                btn.className = 'interactive-btn bg-white/5 border border-white/10 py-3 rounded-lg text-center flex flex-col items-center justify-center';
+                btn.innerHTML = `<span class="font-neon text-[10px]">${i}</span>`;
+                btn.onclick = () => selectLevel(i);
+                container.appendChild(btn);
+            }
+        };
+    </script>
+</body>
+</html>
